@@ -1,0 +1,30 @@
+appId: com.orbit.todo-with-agent
+productName: ControllerAi
+asar: true
+asarUnpack:
+  - desktop/monitor/**/*
+  - desktop/windows-path.mjs
+npmRebuild: false
+electronDist: node_modules/electron/dist
+directories:
+  output: release/${version}
+  buildResources: desktop/assets
+files:
+  - desktop/**/*
+  - dist/client/**/*
+  - package.json
+  - '!node_modules/**/*'
+win:
+  icon: desktop/assets/controllerai.ico
+  target:
+    - target: nsis
+      arch:
+        - x64
+nsis:
+  artifactName: ControllerAi-${version}-win-${arch}-setup.exe
+  shortcutName: ControllerAi
+  include: desktop/assets/installer.nsh
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  deleteAppDataOnUninstall: false

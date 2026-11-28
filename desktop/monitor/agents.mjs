@@ -1,0 +1,17 @@
+export const monitorAgents = [
+  { id: 'codex', name: 'Codex' },
+  { id: 'claude', name: 'Claude Code' },
+  { id: 'dsh', name: 'DeepSeek Harness' },
+  { id: 'antigravity', name: 'Antigravity' },
+  { id: 'workbuddy', name: 'WorkBuddy' },
+  { id: 'kimi', name: 'Kimi' },
+  { id: 'zcode', name: 'ZCode' },
+  { id: 'qwenwork', name: '千问办公' },
+  { id: 'minimax', name: 'MiniMax Code' },
+  { id: 'trae', name: 'TRAE' },
+  { id: 'opencode', name: 'OpenCode' },
+  { id: 'copilot', name: 'GitHub Copilot' },
+  { id: 'cursor', name: 'Cursor' },
+  { id: 'qwencode', name: 'Qwen Code' },
+  { id: 'qoder', name: 'Qoder' },
+];

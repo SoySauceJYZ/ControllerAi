@@ -1,0 +1,36 @@
+{
+  "name": "orbit-desktop",
+  "version": "0.4.25",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && node scripts/prepare-sites-build.mjs",
+    "preview": "vite preview",
+    "test:sites": "node --test tests/sites-worker.test.mjs",
+    "test:monitor": "node --test tests/monitor-data.test.mjs tests/monitor-layout.test.mjs",
+    "test:todo": "node --test tests/todo-metadata.test.mjs",
+    "desktop": "npm run desktop:setup && npm run build && electron .",
+    "desktop:run": "electron .",
+    "pack:win": "npm run desktop:setup && npm run build && electron-builder --win --x64",
+    "test:desktop": "node --test tests/desktop.test.mjs",
+    "desktop:setup": "install-electron",
+    "test:real-monitor": "node --test tests/real-monitor.test.mjs tests/monitor-period.test.mjs tests/additional-monitor.test.mjs tests/antigravity-monitor.test.mjs tests/zcode-monitor.test.mjs tests/qwenwork-monitor.test.mjs tests/minimax-monitor.test.mjs tests/trae-monitor.test.mjs tests/coding-clients-monitor.test.mjs tests/transcript.test.mjs tests/transcript-agents.test.mjs"
+  },
+  "dependencies": {
+    "@phosphor-icons/react": "^2.1.10",
+    "@vitejs/plugin-react": "5.0.4",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "react-markdown": "10.1.0",
+    "remark-gfm": "4.0.1",
+    "vite": "6.4.2"
+  },
+  "devDependencies": {
+    "electron": "45.3.3",
+    "electron-builder": "26.18.0"
+  },
+  "main": "desktop/main.mjs",
+  "description": "Todo With Agent desktop workspace",
+  "license": "UNLICENSED"
+}
