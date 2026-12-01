@@ -1,10 +1,41 @@
+# Dependencies, build output and installers
 node_modules/
-dist/
 .vite/
+/dist/
+/release/
+coverage/
+
+# Local configuration and signing credentials
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
 *.local
+*.key
+*.pem
+*.p12
+*.pfx
+
+# Local logs and databases
 *.log
-release/
-.desktop-qa/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.sqlite3
+*.sqlite3-shm
+*.sqlite3-wal
+
+# Local QA captures
+/.desktop-qa/
 /.qoder-input-images/
 /docs/*.jpg
 /docs/*checks.json
+
+# OS metadata
+.DS_Store
+Thumbs.db
+Desktop.ini

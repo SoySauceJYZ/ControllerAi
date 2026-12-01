@@ -1,3 +1,4 @@
+import { normalizeIdeaImages } from './idea-images.js';
 import { normalizeDeadline, normalizeTags } from './todo-metadata.js';
 
 export const STORAGE = { todos: 'orbit-todos-v2', ideas: 'orbit-ideas-v2', projects: 'orbit-projects-v3', selectedProject: 'orbit-selected-project-v3', todoSessionLinks: 'orbit-todo-session-links-v1' };
@@ -72,10 +73,19 @@ export function reorderProjectTodos(todos, projectId, visibleIds, fromId, target
   return todos.map(todo => matches(todo) ? ordered[index++] : todo);
 }
 
+export function normalizeIdeas(value) {
+  if (!Array.isArray(value)) return [];
+  return value.filter(i => i && typeof i.id === 'string' && ((typeof i.text === 'string' && i.text.trim()) || normalizeIdeaImages(i.images).length > 0)).map(i => {
+    const { images: rawImages, ...rest } = i;
+    const images = normalizeIdeaImages(rawImages);
+    const normalized = { ...rest, text: typeof rest.text === 'string' ? rest.text : '' };
+    return images.length ? { ...normalized, images } : normalized;
+  });
+}
+
 export function loadIdeas() {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE.ideas));
-    return Array.isArray(saved) ? saved.filter(i => i && typeof i.id === 'string' && typeof i.text === 'string' && i.text.trim()) : [];
+    return normalizeIdeas(JSON.parse(localStorage.getItem(STORAGE.ideas)));
   } catch { return []; }
 }
 

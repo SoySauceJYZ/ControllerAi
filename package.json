@@ -1,6 +1,6 @@
 {
   "name": "orbit-desktop",
-  "version": "0.4.25",
+  "version": "0.4.26",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "test:sites": "node --test tests/sites-worker.test.mjs",
     "test:monitor": "node --test tests/monitor-data.test.mjs tests/monitor-layout.test.mjs",
-    "test:todo": "node --test tests/todo-metadata.test.mjs",
+    "test:todo": "node --test tests/todo-metadata.test.mjs tests/ideas.test.mjs",
     "desktop": "npm run desktop:setup && npm run build && electron .",
     "desktop:run": "electron .",
     "pack:win": "npm run desktop:setup && npm run build && electron-builder --win --x64",

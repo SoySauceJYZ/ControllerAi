@@ -46,7 +46,7 @@ export function Modal({ title, eyebrow, children, onClose, className = '' }) {
     (panel.querySelector('input:not(:disabled), textarea:not(:disabled), select:not(:disabled)') || panel.querySelector('button:not(:disabled)'))?.focus();
     const onKey = e => {
       if (e.key === 'Escape') {
-        if (document.querySelector('[data-select-popup]')) return;
+        if (document.querySelector('[data-select-popup]') || document.querySelector('[data-image-preview]')) return;
         e.preventDefault(); e.stopPropagation(); closeRef.current();
       }
       if (e.key === 'Tab') {
