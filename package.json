@@ -32,5 +32,5 @@
   },
   "main": "desktop/main.mjs",
   "description": "Todo With Agent desktop workspace",
-  "license": "UNLICENSED"
+  "license": "MIT"
 }
