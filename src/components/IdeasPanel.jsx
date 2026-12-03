@@ -4,7 +4,7 @@ import { localTime } from '../data';
 import { IDEA_IMAGE_ACCEPT, IDEA_IMAGE_LIMIT, IDEA_STORAGE_BUDGET, compressIdeaImage } from '../idea-images';
 import { EmptyState, IconButton, Modal } from './Ui';
 
-function ImagePreview({ image, onClose }) {
+export function ImagePreview({ image, onClose }) {
   useEffect(() => {
     const onKey = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose(); } };
     document.addEventListener('keydown', onKey, true);

@@ -12,6 +12,9 @@ directories:
 files:
   - desktop/**/*
   - dist/client/**/*
+  - src/fuel-agent.js
+  - src/fuel-data.js
+  - src/idea-images.js
   - package.json
   - '!node_modules/**/*'
 win:

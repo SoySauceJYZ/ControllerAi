@@ -1,17 +1,19 @@
 {
   "name": "orbit-desktop",
-  "version": "0.4.26",
+  "version": "0.8.1",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && node scripts/prepare-sites-build.mjs",
+    "build": "node scripts/build-agent.mjs && vite build && node scripts/prepare-sites-build.mjs",
+    "build:agent": "node scripts/build-agent.mjs",
     "preview": "vite preview",
     "test:sites": "node --test tests/sites-worker.test.mjs",
     "test:monitor": "node --test tests/monitor-data.test.mjs tests/monitor-layout.test.mjs",
     "test:todo": "node --test tests/todo-metadata.test.mjs tests/ideas.test.mjs",
+    "test:fuel": "node --test tests/fuel.test.mjs tests/fuel-agent.test.mjs",
     "desktop": "npm run desktop:setup && npm run build && electron .",
-    "desktop:run": "electron .",
+    "desktop:run": "npm run build:agent && electron .",
     "pack:win": "npm run desktop:setup && npm run build && electron-builder --win --x64",
     "test:desktop": "node --test tests/desktop.test.mjs",
     "desktop:setup": "install-electron",
@@ -27,10 +29,12 @@
     "vite": "6.4.2"
   },
   "devDependencies": {
+    "@mariozechner/pi-agent-core": "^0.73.1",
+    "@mariozechner/pi-ai": "^0.73.1",
     "electron": "45.3.3",
     "electron-builder": "26.18.0"
   },
   "main": "desktop/main.mjs",
-  "description": "Todo With Agent desktop workspace",
+  "description": "Todo With Agent and FuelConsumption With Agent desktop workspace",
   "license": "MIT"
 }

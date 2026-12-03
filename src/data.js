@@ -1,7 +1,7 @@
 import { normalizeIdeaImages } from './idea-images.js';
 import { normalizeDeadline, normalizeTags } from './todo-metadata.js';
 
-export const STORAGE = { todos: 'orbit-todos-v2', ideas: 'orbit-ideas-v2', projects: 'orbit-projects-v3', selectedProject: 'orbit-selected-project-v3', todoSessionLinks: 'orbit-todo-session-links-v1' };
+export const STORAGE = { todos: 'orbit-todos-v2', ideas: 'orbit-ideas-v2', projects: 'orbit-projects-v3', selectedProject: 'orbit-selected-project-v3', todoSessionLinks: 'orbit-todo-session-links-v1', activeFeature: 'orbit-active-feature-v1' };
 const LEGACY_TODOS_KEY = 'orbit-demo-tasks-v1';
 
 export const taskStates = {

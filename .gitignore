@@ -4,6 +4,7 @@ node_modules/
 /dist/
 /release/
 coverage/
+/desktop/fuel-agent-runner.bundle.mjs
 
 # Local configuration and signing credentials
 .env

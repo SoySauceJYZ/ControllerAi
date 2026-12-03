@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { CaretDown, Check, DotsSixVertical, Flag, FolderSimple, GearSix, ListChecks, MagnifyingGlass, Moon, PencilSimple, Plus, Pulse, SidebarSimple, Sun, X } from '@phosphor-icons/react';
+import { ArrowsClockwise, CaretDown, Check, DotsSixVertical, Flag, FolderSimple, GasPump, GearSix, ListChecks, MagnifyingGlass, Moon, PencilSimple, Plus, Pulse, SidebarSimple, Sun, X } from '@phosphor-icons/react';
 import controllerLogo from './assets/controllerai.png';
 import { acknowledgeTodoCompletions, clearTodoStorage, hasUnreadTodoCompletion, loadIdeas, loadProjects, loadTodos, loadTodoSessionLinks, priorities, projectFor, reorderProjectTodos, setTodoSessionLink, STORAGE, taskStates, trackTodoSessionCompletions } from './data';
 import { AgentMonitor, ConversationDialog } from './components/AgentMonitor';
@@ -13,6 +13,10 @@ import { clampMonitorWidth, loadMonitorWidth, monitorWidthBounds, MONITOR_WIDTH_
 import { normalizeDeadline, normalizeTags, todayKey } from './todo-metadata';
 import { MetadataBadges } from './components/MetadataBadges';
 import { useMonitor } from './hooks/useMonitor';
+import { useFuel } from './hooks/useFuel';
+import { FuelPanel } from './components/FuelPanel';
+import { FuelAgentPanel } from './components/FuelAgentPanel';
+import { agentEndpoint, loadAgentConfig, saveAgentConfig } from './fuel-agent';
 import { sessionsForPeriod } from './monitor-data';
 
 const todoTabs = [['all', '全部'], ...['doing', 'waiting', 'parked', 'done'].map(status => [status, taskStates[status].label])];
@@ -133,6 +137,14 @@ export function App() {
   const [settings, setSettings] = useState(false);
   const [clearTodoConfirm, setClearTodoConfirm] = useState(false);
   const [storageError, setStorageError] = useState(false);
+  const [activeFeature, setActiveFeature] = useState(() => { try { return localStorage.getItem(STORAGE.activeFeature) === 'fuel' ? 'fuel' : 'todo'; } catch { return 'todo'; } });
+  const [clearFuelConfirm, setClearFuelConfirm] = useState(false);
+  const fuel = useFuel(setToast);
+  const [agentConfig, setAgentConfig] = useState(loadAgentConfig);
+  const [agentForm, setAgentForm] = useState(() => loadAgentConfig() || { baseUrl: '', apiKey: '', model: '' });
+  const [agentTesting, setAgentTesting] = useState(false);
+  const [agentModels, setAgentModels] = useState(null);
+  const [agentModelsLoading, setAgentModelsLoading] = useState(false);
   const [today, setToday] = useState(todayKey);
   const searchRef = useRef(null);
   const resizeRef = useRef(null);
@@ -191,6 +203,7 @@ export function App() {
   useEffect(() => { try { localStorage.setItem(STORAGE.todos, JSON.stringify(todos)); } catch { setStorageError(true); } }, [todos]);
   useEffect(() => { try { localStorage.setItem(STORAGE.ideas, JSON.stringify(ideas)); } catch { setStorageError(true); } }, [ideas]);
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
+  useEffect(() => { try { localStorage.setItem(STORAGE.activeFeature, activeFeature); } catch { /* Optional preference. */ } }, [activeFeature]);
   useEffect(() => { if (!toast) return; const timer = setTimeout(() => setToast(''), 3200); return () => clearTimeout(timer); }, [toast]);
   useEffect(() => {
     if (!monitorOpen) return;
@@ -212,13 +225,14 @@ export function App() {
   useEffect(() => {
     const onKey = e => {
       if (e.defaultPrevented) return;
+      if (e.key === 'Escape') setMonitorOpen(false);
+      if (activeFeature !== 'todo') return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && !document.querySelector('[role="dialog"]')) { e.preventDefault(); searchRef.current?.focus(); }
       if (e.key.toLowerCase() === 'n' && !e.ctrlKey && !e.metaKey && !e.altKey && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) && !document.querySelector('[role="dialog"]')) { e.preventDefault(); setEditor('new'); }
-      if (e.key === 'Escape') setMonitorOpen(false);
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, []);
+  }, [activeFeature]);
   const scopedTodos = useMemo(() => todos.filter(t => selectedProject === 'all' || projectFor(t.project, projects).id === selectedProject), [todos, selectedProject, projects]);
   const visible = useMemo(() => scopedTodos.filter(todo => (filter === 'all' || todo.status === filter) && (priority === 'all' || todo.priority === priority) && `${todo.title} ${todo.description} ${normalizeTags(todo.tags).join(' ')} ${normalizeTags(projectFor(todo.project, projects).tags).join(' ')}`.toLowerCase().includes(query.replace(/^#/, '').toLowerCase())), [scopedTodos, filter, query, priority, projects]);
   const counts = { all: scopedTodos.length, ...Object.fromEntries(Object.keys(taskStates).map(status => [status, 0])) };
@@ -296,6 +310,31 @@ export function App() {
     setClearTodoConfirm(false);
     notify('Todo 数据已清空');
   };
+  const saveAgent = () => {
+    const config = { baseUrl: agentForm.baseUrl.trim(), apiKey: agentForm.apiKey.trim(), model: agentForm.model.trim() };
+    if (!config.baseUrl || !config.apiKey || !config.model) { notify('请填写完整的 API 配置'); return; }
+    if (!agentEndpoint(config.baseUrl)) { notify('API 地址无效：仅支持 http/https'); return; }
+    try { saveAgentConfig(config); } catch { notify('无法保存 API 配置'); return; }
+    setAgentConfig(config);
+    notify('能耗助手 API 已保存');
+  };
+  const testAgent = async () => {
+    if (!window.orbitFuel?.agentChat) { notify('桌面版才能测试 API 连接'); return; }
+    setAgentTesting(true);
+    const result = await window.orbitFuel.agentChat({ ...agentForm, messages: [{ role: 'user', content: '请回复 OK' }] }).catch(() => ({ ok: false, message: 'API 调用失败' }));
+    setAgentTesting(false);
+    notify(result.ok ? 'API 连接正常' : result.message);
+  };
+  const loadModels = async () => {
+    if (!window.orbitFuel?.agentModels) { notify('桌面版才能拉取模型列表'); return; }
+    setAgentModelsLoading(true);
+    const result = await window.orbitFuel.agentModels({ baseUrl: agentForm.baseUrl, apiKey: agentForm.apiKey }).catch(() => ({ ok: false, message: '模型列表获取失败' }));
+    setAgentModelsLoading(false);
+    if (!result.ok) { notify(result.message); return; }
+    setAgentModels(result.models);
+    if (!result.models.includes(agentForm.model)) setAgentForm(current => ({ ...current, model: result.models[0] }));
+    notify(`已获取 ${result.models.length} 个模型`);
+  };
   const createProject = values => {
     const project = { ...values, deadline: normalizeDeadline(values.deadline), tags: normalizeTags(values.tags), id: `project-${crypto.randomUUID().slice(0, 8)}`, color: ['#8c9ac4', '#c5a279', '#91b5a2'][projects.length % 3] };
     const { name } = project;
@@ -323,11 +362,12 @@ export function App() {
 
   return <div ref={shellRef} style={{ '--monitor-width': `${monitorWidth}px` }} className={`app-shell ${sidebarOpen ? '' : 'sidebar-hidden'} ${monitorOpen ? 'monitor-open' : ''} ${monitorResizing ? 'monitor-resizing' : ''}`}>
     <aside ref={sidebarRef} className="sidebar" aria-label="主导航" inert={monitorOpen ? true : undefined}><div className="brand"><span><img src={controllerLogo} width="25" height="25" alt="" /><strong>ControllerAi</strong></span><IconButton label="收起侧边栏" onClick={() => setSidebarOpen(false)}><SidebarSimple size={18} /></IconButton></div>
-      <nav aria-label="功能导航"><button className="feature-nav" aria-current="page" onClick={() => chooseProject('all')}><ListChecks size={18} /><span>Todo With Agent</span></button></nav>
+      <nav aria-label="功能导航"><button className="feature-nav" aria-current={activeFeature === 'todo' ? 'page' : undefined} onClick={() => { setActiveFeature('todo'); chooseProject('all'); }}><ListChecks size={18} /><span>Todo With Agent</span></button><button className="feature-nav" aria-current={activeFeature === 'fuel' ? 'page' : undefined} title="FuelConsumption With Agent" onClick={() => setActiveFeature('fuel')}><GasPump size={18} /><span>FuelConsumption With Agent</span></button></nav>
       <div className="sidebar-profile"><span className="profile-avatar">J</span><span>Jiayi<small>个人工作区</small></span><span className="local-dot" title="本地工作区" /></div>
     </aside>
-    <div className="workspace-main" inert={monitorOpen ? true : undefined}><header className="topbar"><div>{!sidebarOpen && <IconButton label="展开侧边栏" onClick={() => setSidebarOpen(true)}><SidebarSimple size={19} /></IconButton>}<h1>Todo With Agent</h1><span className="workspace-label">个人工作区</span></div><div><span className="demo-label"><i />{window.orbitMonitor ? '本地工作区' : '网页预览'}</span><IconButton label="打开 Agent 监控" className="mobile-monitor-button" onClick={() => setMonitorOpen(true)}><Pulse size={19} /></IconButton><IconButton label={theme === 'light' ? '切换深色模式' : '切换浅色模式'} onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}>{theme === 'light' ? <Moon size={17} /> : <Sun size={17} />}</IconButton><IconButton label="设置" onClick={() => { setSettings(true); setClearTodoConfirm(false); }}><GearSix size={18} /></IconButton></div></header>
+    <div className="workspace-main" inert={monitorOpen ? true : undefined}><header className="topbar"><div>{!sidebarOpen && <IconButton label="展开侧边栏" onClick={() => setSidebarOpen(true)}><SidebarSimple size={19} /></IconButton>}<h1>{activeFeature === 'fuel' ? 'FuelConsumption With Agent' : 'Todo With Agent'}</h1><span className="workspace-label">个人工作区</span></div><div><span className="demo-label"><i />{window.orbitMonitor ? '本地工作区' : '网页预览'}</span><IconButton label={activeFeature === 'fuel' ? '打开能耗助手' : '打开 Agent 监控'} className="mobile-monitor-button" onClick={() => setMonitorOpen(true)}><Pulse size={19} /></IconButton><IconButton label={theme === 'light' ? '切换深色模式' : '切换浅色模式'} onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}>{theme === 'light' ? <Moon size={17} /> : <Sun size={17} />}</IconButton><IconButton label="设置" onClick={() => { setSettings(true); setClearTodoConfirm(false); setClearFuelConfirm(false); setAgentModels(null); setAgentForm(agentConfig || { baseUrl: '', apiKey: '', model: '' }); }}><GearSix size={18} /></IconButton></div></header>
       <main className="workspace-content">
+        {activeFeature === 'fuel' ? <FuelPanel fuel={fuel} onNotify={notify} /> : <>
         <section className="todo-panel" aria-label="Todo 列表">
           <header className="todo-heading">
             <div className="todo-heading-labels">
@@ -352,12 +392,13 @@ export function App() {
         </section>
         <div className={`ideas-divider ${ideasCollapsed ? 'collapsed' : ''}`} role="separator" aria-label="调整想法区域高度" aria-orientation="horizontal" aria-valuemin={190} aria-valuemax={380} aria-valuenow={ideasHeight} tabIndex={ideasCollapsed ? -1 : 0} onKeyDown={e => { if (['ArrowUp', 'ArrowDown'].includes(e.key)) { e.preventDefault(); setHeight(ideasHeight + (e.key === 'ArrowUp' ? 20 : -20)); } }} onPointerDown={e => { if (ideasCollapsed) return; resizeRef.current = { y: e.clientY, height: ideasHeight }; e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove={e => { if (e.currentTarget.hasPointerCapture(e.pointerId) && resizeRef.current) setHeight(resizeRef.current.height + resizeRef.current.y - e.clientY); }} onPointerUp={e => { if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId); resizeRef.current = null; }}><span /></div>
         <div className="ideas-slot" style={{ height: ideasCollapsed ? 47 : ideasHeight }}><IdeasPanel ideas={ideas} onChange={setIdeas} onNotify={notify} collapsed={ideasCollapsed} onToggle={() => setIdeasCollapsed(!ideasCollapsed)} /></div>
+        </>}
         <footer className={`workspace-footer ${storageError ? 'amber' : ''}`}><span><span className="local-dot" />{storageError ? '本地存储不可用，请保留当前页面' : '已保存'}</span></footer>
       </main>
     </div>
     {monitorOpen && <button className="monitor-scrim" aria-label="关闭监控抽屉" onClick={() => setMonitorOpen(false)} />}
-    <div className="monitor-shell" id="agent-monitor-pane" role={monitorOpen ? 'dialog' : undefined} aria-modal={monitorOpen ? true : undefined} aria-label={monitorOpen ? 'Agent 监控抽屉' : undefined}>
-      <div className="monitor-drawer-close"><IconButton label="关闭 Agent 监控" onClick={() => setMonitorOpen(false)}><X size={18} /></IconButton></div>
+    <div className={`monitor-shell ${activeFeature === 'fuel' ? 'fuel-mode' : ''}`} id="agent-monitor-pane" role={monitorOpen ? 'dialog' : undefined} aria-modal={monitorOpen ? true : undefined} aria-label={monitorOpen ? (activeFeature === 'fuel' ? '能耗助手抽屉' : 'Agent 监控抽屉') : undefined}>
+      <div className="monitor-drawer-close"><IconButton label={activeFeature === 'fuel' ? '关闭能耗助手' : '关闭 Agent 监控'} onClick={() => setMonitorOpen(false)}><X size={18} /></IconButton></div>
       <div className="monitor-resizer" role="separator" aria-label="调整 Agent 监控宽度" aria-controls="agent-monitor-pane" aria-orientation="vertical" aria-valuemin={monitorLayout.min} aria-valuemax={monitorLayout.max} aria-valuenow={monitorWidth} aria-valuetext={`${monitorWidth} 像素`} tabIndex={0} title="拖动调整宽度，双击恢复默认" onDoubleClick={() => setPreferredMonitorWidth(null)} onKeyDown={event => {
         if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
         event.preventDefault();
@@ -373,6 +414,9 @@ export function App() {
       }} onPointerUp={stopMonitorResize} onPointerCancel={stopMonitorResize} onLostPointerCapture={() => { monitorResizeRef.current = null; setMonitorResizing(false); }} />
       <AgentMonitor monitor={monitor} onNotify={notify} todoChoices={todoChoices} linkedTodoBySession={linkedTodoBySession}
         onLinkTodo={linkTodoSession} onUnlinkTodo={unlinkTodoSession} onOpenSession={openSession} />
+      <FuelAgentPanel vehicle={fuel.vehicles.find(item => item.id === fuel.selectedVehicle) || null} records={fuel.records}
+        config={agentConfig} onOpenSettings={() => { setSettings(true); setAgentModels(null); setAgentForm(agentConfig || { baseUrl: '', apiKey: '', model: '' }); }}
+        onSaveRecord={fuel.saveRecord} onNotify={notify} />
     </div>
     {viewedTodo && <TodoSessionsDialog title={viewedTodo.title} items={linkedSessionsByTodo.get(viewedTodo.id) || []}
       loading={monitor.loading} onOpenSession={openSession} onClose={() => setViewedTodo(null)} />}
@@ -383,6 +427,24 @@ export function App() {
       <div className="about-copy">
         <div className="readonly-explanation"><Pulse size={18} /><span>Agent 监控只读显示本地客户端会话。</span></div>
       </div>
+      <div className="settings-agent">
+        <span className="field-label">能耗助手 API <small>OpenAI 兼容 · Key 仅存本地</small></span>
+        <input className="form-input" aria-label="API Base URL" placeholder="Base URL，如 https://api.deepseek.com/v1" value={agentForm.baseUrl} onChange={e => setAgentForm({ ...agentForm, baseUrl: e.target.value })} />
+        <input className="form-input" aria-label="API Key" type="password" placeholder="API Key" value={agentForm.apiKey} onChange={e => setAgentForm({ ...agentForm, apiKey: e.target.value })} autoComplete="off" />
+        <span className="field-label">模型名</span>
+        {agentModels?.length ? <div className="settings-model-row">
+          <Select label="模型名" value={agentForm.model} onChange={value => setAgentForm({ ...agentForm, model: value })} className="settings-model-select" options={[...new Set([agentForm.model, ...agentModels])].filter(Boolean).map(id => ({ value: id, label: id }))} />
+          <IconButton label="重新拉取模型列表" disabled={agentModelsLoading} onClick={loadModels}><ArrowsClockwise size={14} /></IconButton>
+          <button type="button" className="text-button muted" onClick={() => setAgentModels(null)}>手动输入</button>
+        </div> : <div className="settings-model-row">
+          <input className="form-input" aria-label="模型名" placeholder="模型名，如 deepseek-chat" value={agentForm.model} onChange={e => setAgentForm({ ...agentForm, model: e.target.value })} />
+          <button type="button" className="button secondary" disabled={agentModelsLoading || !agentForm.baseUrl.trim() || !agentForm.apiKey.trim()} onClick={loadModels}>{agentModelsLoading ? '获取中…' : '获取列表'}</button>
+        </div>}
+        <div className="settings-actions">
+          <button type="button" className="button secondary" disabled={agentTesting} onClick={testAgent}>{agentTesting ? '测试中…' : '测试连接'}</button>
+          <button type="button" className="button primary" onClick={saveAgent}>保存配置</button>
+        </div>
+      </div>
       <div className="settings-row">
         <span><strong>清空 Todo 数据</strong><small id="clear-todo-scope">删除全部 Todo 和自建项目，重置默认项目的日期与标签。想法会保留。</small></span>
         {clearTodoConfirm
@@ -391,6 +453,15 @@ export function App() {
             <button type="button" className="button secondary red" aria-describedby="clear-todo-scope" onClick={clearTodos}>确认清空</button>
           </div>
           : <button type="button" className="button secondary" aria-describedby="clear-todo-scope" onClick={() => setClearTodoConfirm(true)}>清空数据</button>}
+      </div>
+      <div className="settings-row">
+        <span><strong>清空油耗数据</strong><small id="clear-fuel-scope">删除全部车辆和加油/充电记录。Todo 与想法会保留。</small></span>
+        {clearFuelConfirm
+          ? <div className="settings-actions">
+            <button type="button" className="button secondary" onClick={() => setClearFuelConfirm(false)}>取消</button>
+            <button type="button" className="button secondary red" aria-describedby="clear-fuel-scope" onClick={async () => { if (await fuel.clearAll()) { setClearFuelConfirm(false); setSettings(false); notify('油耗数据已清空'); } }}>确认清空</button>
+          </div>
+          : <button type="button" className="button secondary" aria-describedby="clear-fuel-scope" onClick={() => setClearFuelConfirm(true)}>清空数据</button>}
       </div>
       <div className="shortcut-hints"><span>新建 Todo<kbd>N</kbd></span><span>搜索 Todo<kbd>Ctrl K</kbd></span><span>保存想法<kbd>Ctrl Enter</kbd></span></div>
     </Modal>}
